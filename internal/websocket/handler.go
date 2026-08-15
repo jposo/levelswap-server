@@ -6,7 +6,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/jposo/levelswap-server/internal/common"
-	"github.com/jposo/levelswap-server/internal/room"
+	roomPackage "github.com/jposo/levelswap-server/internal/room"
 )
 
 type WSMessage struct {
@@ -21,7 +21,7 @@ var upgrader = websocket.Upgrader{
 	CheckOrigin:     func(r *http.Request) bool { return true },
 }
 
-func NewHandler(manager *room.Manager) http.HandlerFunc {
+func NewHandler(manager *roomPackage.Manager) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -65,7 +65,8 @@ func NewHandler(manager *room.Manager) http.HandlerFunc {
 					player.SetConn(nil)
 					conn.Close()
 					log.Printf("Player %s disconnected\n", player.Name)
-					room.NotifyStateChange()
+					room.RemovePlayer(player)
+					room.NotifyStateChange(roomPackage.PlayersUpdate)
 				}()
 			default:
 				err = conn.WriteMessage(messageType, message)

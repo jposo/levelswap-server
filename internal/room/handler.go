@@ -112,6 +112,7 @@ func JoinRoomHandler(w http.ResponseWriter, r *http.Request) {
 
 	if !exists {
 		common.WriteJSONError(w, "room does not exist", http.StatusNotFound)
+		return
 	}
 
 	var token string
@@ -129,7 +130,7 @@ func JoinRoomHandler(w http.ResponseWriter, r *http.Request) {
 
 	common.WriteJSON(w, buildResponse(room, player), http.StatusOK)
 
-	room.NotifyStateChange()
+	room.NotifyStateChange(PlayersUpdate)
 }
 
 type StartGameRequest struct {
@@ -180,6 +181,8 @@ func StartGameHandler(w http.ResponseWriter, r *http.Request) {
 	res := buildResponse(room, room.GetPlayerByToken(req.Token))
 
 	common.WriteJSON(w, res, http.StatusCreated)
+
+	room.NotifyStateChange(StatusUpdate)
 }
 
 type SubmitRoundRequest struct {

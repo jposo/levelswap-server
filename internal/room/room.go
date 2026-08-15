@@ -86,6 +86,22 @@ func (r *Room) AddPlayer(player *Player) error {
 	return nil
 }
 
+func (r *Room) RemovePlayer(player *Player) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for i, p := range r.Players {
+		if p == player {
+			r.Players = append(r.Players[:i], r.Players[i+1:]...)
+			break
+		}
+	}
+
+	if r.HostToken == player.Token && len(r.Players) > 0 {
+		r.HostToken = r.Players[0].Token
+	}
+}
+
 // Update LastActivityAt to current time
 func (r *Room) Poke() {
 	r.mu.Lock()
@@ -188,26 +204,45 @@ func (r *Room) HasGameEnded() bool {
 	return r.CurrentRound+1 > r.TotalRounds
 }
 
+type UpdateType string
+
+const (
+	PlayersUpdate UpdateType = "playersUpdate"
+	StatusUpdate  UpdateType = "statusUpdate"
+)
+
 type BroadcastMessage struct {
-	Type     string   `json:"type"`
-	RoomCode string   `json:"roomCode"`
-	Players  []string `json:"players"`
+	Type        UpdateType `json:"type"`
+	Status      Status     `json:"status"`
+	RoomCode    string     `json:"roomCode"`
+	Players     []string   `json:"players"`
+	Round       int        `json:"round"`
+	RoundEndsIn int64      `json:"roundEndsIn"`
+	Host        string     `json:"host"`
 }
 
-func (r *Room) NotifyStateChange() error {
+func (r *Room) NotifyStateChange(update UpdateType) error {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
 	// get player names
 	var playerNames []string
+	var hostName string
 	for _, p := range r.Players {
 		playerNames = append(playerNames, p.Name)
+		if p.Token == r.HostToken {
+			hostName = p.Name
+		}
 	}
 
 	payload := BroadcastMessage{
-		Type:     "playersUpdate",
-		RoomCode: r.Code,
-		Players:  playerNames,
+		Type:        update,
+		Status:      r.Status,
+		RoomCode:    r.Code,
+		Players:     playerNames,
+		Round:       r.CurrentRound,
+		RoundEndsIn: r.EndsIn().Unix(),
+		Host:        hostName,
 	}
 	json, err := json.Marshal(payload)
 	if err != nil {
